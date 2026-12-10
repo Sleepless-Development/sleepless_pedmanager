@@ -4,7 +4,8 @@
 --- @field id? any used to remove the ped location later if desired
 --- @field ped? number hash of ped after spawned
 --- @field model string The model identifier for the pedestrian.
---- @field coords vector4 | vector4[] The spawn coordinates and orientation for the pedestrian.
+--- @field coords vector4 | vector4[] | vector3 | { x: number, y: number, z: number, w?: number } | number[] Spawn coordinates. Plain `{x, y, z}` tables and `[x, y, z, w]` arrays from JavaScript are accepted.
+--- @field heading? number Facing used when a coord has no w.
 --- @field scenario? string the scenario you want the ped to play when spawned
 --- @field animation? {dict: string, anim: string, flag?: number} the animation you want the ped to play when spawned
 --- @field prop? {propModel: string | number, bone: string | number, rot?: vector3, pos?: vector3, entity: number} -- prop is spawned and attached to ped

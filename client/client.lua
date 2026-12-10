@@ -54,7 +54,7 @@ local function spawnPed(data)
         lib.requestModel(pedModel, 5000)
 
         local coords = pedData.coords
-        data.ped = CreatePed(5, pedModel, coords.x, coords.y, coords.z - 1.0, coords.w, false, false)
+        data.ped = CreatePed(5, pedModel, coords.x, coords.y, coords.z, coords.w, false, false)
         SetModelAsNoLongerNeeded(pedModel)
 
         lib.waitFor(function()
@@ -86,10 +86,18 @@ local function spawnPed(data)
 
         if pedData.animation then
             ClearPedTasksImmediately(currentPed)
-            lib.requestAnimDict(pedData.animation.dict, 5000)
-            TaskPlayAnim(currentPed, pedData.animation.dict, pedData.animation.anim, 3.0, -8, -1, pedData.animation.flag,
-                0, false, false, false)
-            RemoveAnimDict(pedData.animation.dict)
+            local dict = pedData.animation.dict
+            local ownsPin = not HasAnimDictLoaded(dict)
+            if ownsPin then
+                lib.requestAnimDict(dict, 5000)
+            end
+            if HasAnimDictLoaded(dict) then
+                TaskPlayAnim(currentPed, dict, pedData.animation.anim, 3.0, -8, -1, pedData.animation.flag,
+                    0, false, false, false)
+            end
+            if ownsPin then
+                RemoveAnimDict(dict)
+            end
         end
 
         if pedData.scenario then
@@ -164,26 +172,75 @@ local function dismissPed(data)
     data.ped = nil
 end
 
+---@param value vector4 | vector3 | { x: number, y: number, z: number, w?: number, heading?: number } | number[]
+---@param heading? number
+---@return vector4
+local function toVector4(value, heading)
+    local valueType = type(value)
+
+    if valueType == 'vector4' then
+        return value
+    end
+
+    if valueType == 'vector3' then
+        return vector4(value.x, value.y, value.z, (heading or 0.0) + 0.0)
+    end
+
+    assert(valueType == 'table', ('pedmanager expected coords, but got %s'):format(valueType))
+
+    local x = value.x ~= nil and value.x or value[1]
+    local y = value.y ~= nil and value.y or value[2]
+    local z = value.z ~= nil and value.z or value[3]
+    local w = value.w
+
+    if w == nil then w = value.heading end
+    if w == nil then w = value[4] end
+    if w == nil then w = heading or 0.0 end
+
+    assert(x ~= nil and y ~= nil and z ~= nil, 'pedmanager expected coords with x, y, and z')
+
+    return vector4(x + 0.0, y + 0.0, z + 0.0, w + 0.0)
+end
+
+---@param coords vector4 | vector3 | table
+---@param heading? number
+---@return vector4[]
+local function normalizeCoords(coords, heading)
+    local coordType = type(coords)
+    local single = coordType == 'vector4' or coordType == 'vector3'
+
+    if not single and coordType == 'table' then
+        single = (coords.x ~= nil and coords.y ~= nil and coords.z ~= nil)
+            or (type(coords[1]) == 'number' and type(coords[2]) == 'number' and type(coords[3]) == 'number')
+    end
+
+    if single then
+        return { toVector4(coords, heading) }
+    end
+
+    assert(coordType == 'table', ('pedmanager expected a vector4 or array of coords, but got %s'):format(coordType))
+
+    local list = {}
+
+    for i = 1, #coords do
+        list[i] = toVector4(coords[i], heading)
+    end
+
+    assert(#list > 0, 'pedmanager expected at least one coord')
+
+    return list
+end
+
 ---@param data PedConfig
 local function addPed(data)
     data.resource = GetInvokingResource() or 'sleepless_pedmanager'
 
-    local dataType = type(data.coords)
-
-    assert(dataType == 'vector4' or dataType == 'table',
-        'pedmanager expected a vector4 or array of vector4s, but got ' .. dataType)
-
-    if type(data.coords) == 'vector4' then
-        data.coords = { data.coords }
-    end
-
+    local coords = normalizeCoords(data.coords, data.heading)
     local points = {}
 
-    for i = 1, #data.coords do
+    for i = 1, #coords do
         local pedData = lib.table.clone(data)
-        pedData.coords = data.coords[i] --[[@as vector4]]
-
-        assert(type(pedData.coords) == 'vector4', 'pedmanager expected a vector4, but got' .. type(pedData.coords))
+        pedData.coords = coords[i]
 
         local point = lib.points.new({
             coords = pedData.coords.xyz,

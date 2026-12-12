@@ -2,7 +2,7 @@ fx_version "cerulean"
 game 'gta5'
 lua54 'yes'
 
-version '2.3.0'
+version '2.3.1'
 
 files {
     "data.lua"

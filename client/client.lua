@@ -1,6 +1,14 @@
 local Peds = require 'data'
 local interact = GetResourceState('sleepless_interact'):find('start')
 
+local DISABLE_HOMING_MISSILE_LOCKON = 434
+
+---@param ped number
+local function setPedUntargetable(ped)
+    SetPedCanBeTargetted(ped, false)
+    SetPedConfigFlag(ped, DISABLE_HOMING_MISSILE_LOCKON, true)
+end
+
 ---@param resource string
 ---@return boolean
 local function resourceStarted(resource)
@@ -67,6 +75,7 @@ local function spawnPed(data)
         SetEntityInvincible(currentPed, true)
         SetBlockingOfNonTemporaryEvents(currentPed, true)
         SetPedFleeAttributes(currentPed, 0, false)
+        setPedUntargetable(currentPed)
 
         if pedData.targetOptions then
             exports.ox_target:addLocalEntity(currentPed, pedData.targetOptions)
@@ -141,6 +150,10 @@ local function spawnPed(data)
 
         if pedData.onSpawn then
             pedData.onSpawn(data.ped)
+        end
+
+        if DoesEntityExist(currentPed) then
+            setPedUntargetable(currentPed)
         end
     end
 end
